@@ -31,6 +31,7 @@ nav button{flex:1;border:0;border-radius:0;background:none;min-height:56px;color
 .mu{color:var(--mu);font-size:13px}.big{font-size:26px;font-weight:700}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .hide{display:none}
+@media print{body>*:not(#prn){display:none!important}#prn{position:static!important;overflow:visible!important}#prn .nb{display:none!important}body{padding:0}@page{margin:0}}
 </style></head><body>
 <header><h1>GradeSnap</h1><p>Answer sheets, item analysis &amp; least learned competencies</p></header>
 <main id="app"></main>
@@ -68,7 +69,7 @@ function vSetup(){
  var h='<div class="card"><h2>Test setup</h2><div class="row sp"><span>Items: <b>'+S.n+'</b></span><span class="row"><button class="sm" onclick="setN(-1)">−</button><button class="sm" onclick="setN(1)">+</button><button class="sm" onclick="setN(5)">+5</button></span></div>'+
  '<div class="row sp" style="margin-top:8px"><span>Choices per item</span><span class="row">'+[4,5].map(function(c){return'<button class="sm '+(S.ch==c?'pri':'')+'" onclick="S.ch='+c+';save();render()">A–'+L[c-1]+'</button>'}).join('')+'</span></div>'+
  '<div class="row" style="margin-top:10px"><button class="sm" onclick="demo()">Load sample data</button><button class="sm" onclick="if(confirm(\'Clear all data?\')){S.students=[];S.key=[];fit();save();render()}">Reset</button></div></div>'+
- '<div class="card"><h2>Answer key &amp; competency</h2><p class="mu" style="margin:0 0 4px">Tag each item with the competency it measures.</p>';
+ '<div class="card"><h2>Answer sheets</h2><p class="mu" style="margin:0 0 8px">Large circles with scan squares. Tap a size, then Print or Save as PDF. Print at 100% on letter paper.</p><div class="row">'+[10,20,30,40,50].map(function(n){return'<button class="sm '+(n==sheetN()?'pri':'')+'" onclick="printSheet('+n+')">'+n+' items</button>'}).join('')+'</div></div><div class="card"><h2>Answer key &amp; competency</h2><p class="mu" style="margin:0 0 4px">Tag each item with the competency it measures.</p>';
  S.key.forEach(function(k,i){h+='<div class="item"><span class="num">'+(i+1)+'.</span><div class="opts">'+opts(i,k.a,'setKey')+'</div><input type="text" placeholder="Competency (e.g. Solves linear equations)" value="'+esc(k.c)+'" onchange="S.key['+i+'].c=this.value;save()"></div>'});
  return h+'</div>'}
 function opts(i,sel,fn,key){var s='';for(var c=0;c<S.ch;c++){var cl=sel===c?'on':'';
@@ -111,7 +112,18 @@ function demo(){S.n=10;S.ch=4;S.key=[];var cs=['Fractions','Fractions','Linear e
  save();go('analysis')}
 function sheetN(){return Math.min(50,Math.ceil(S.n/10)*10)}
 var MK=[[.55,.55],[7.95,.55],[.55,10.45],[7.95,10.45]];
-function bpos(sn,i,k){var cols=Math.ceil(sn/10),x0=(8.5-cols*1.4)/2;return[x0+Math.floor(i/10)*1.4+.38+k*.2,2.65+(i%10)*.56]}
+function lay(n){var R=n<=30?10:n<=40?14:17;return{R:R,cols:Math.ceil(n/R),rh:R<=10?.7:R==14?.52:.45}}
+function bpos(sn,i,k){var L=lay(sn),x0=(8.5-L.cols*2.5)/2;return[x0+Math.floor(i/L.R)*2.5+.55+k*.4,2.65+(i%L.R)*L.rh]}
+function sheetSVG(n){var u=100,s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 1100" style="width:100%;display:block;background:#fff;font-family:Arial,sans-serif">';
+ function T(x,y,t,z,b,a){s+='<text x="'+x*u+'" y="'+y*u+'" font-size="'+z+'"'+(b?' font-weight="700"':'')+(a?' text-anchor="'+a+'"':'')+' fill="#000">'+t+'</text>'}
+ function Ln(a,b,y){s+='<line x1="'+a*u+'" x2="'+b*u+'" y1="'+y*u+'" y2="'+y*u+'" stroke="#000" stroke-width="1.5"/>'}
+ T(.9,.85,'ANSWER SHEET · '+n+' ITEMS',24,1);T(.9,1.35,'Name:',14);Ln(1.5,4.6,1.35);T(5.2,1.35,'Date:',14);Ln(5.7,7.6,1.35);T(.9,1.8,'Section:',14);Ln(1.6,4.6,1.8);T(5.2,1.8,'Score:',14);Ln(5.8,7.6,1.8);
+ T(.9,2.2,'Shade ONE circle fully per item. Keep the 4 black squares clean. Use A–D for 4-choice tests.',11);
+ MK.forEach(function(m){s+='<rect x="'+(m[0]-.15)*u+'" y="'+(m[1]-.15)*u+'" width="30" height="30" fill="#000"/>'});
+ for(var i=0;i<n;i++){var p0=bpos(n,i,0);T(p0[0]-.23,p0[1]+.055,i+1,18,1,'end');for(var k=0;k<5;k++){var p=bpos(n,i,k);s+='<circle cx="'+p[0]*u+'" cy="'+p[1]*u+'" r="15" fill="none" stroke="#000" stroke-width="2.4"/>';T(p[0],p[1]+.045,'ABCDE'[k],13,1,'middle')}}
+ T(4.25,10.75,'© 2026 Rijido. All rights reserved.',11,0,'middle');return s+'</svg>'}
+function printSheet(n){var o=document.createElement('div');o.id='prn';o.style.cssText='position:fixed;inset:0;z-index:98;background:#fff;overflow:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)';
+ o.innerHTML='<div class="nb row" style="padding:8px;position:sticky;top:0;background:#fff;z-index:2"><button class="pri" onclick="window.print()">🖨 Print / Save as PDF</button><button onclick="document.getElementById(\'prn\').remove()">Close</button></div>'+sheetSVG(n);document.body.appendChild(o)}
 function msg(t){var e=document.getElementById('scst');if(e)e.textContent=t}
 function scan(inp){var f=inp.files&&inp.files[0];if(!f)return;msg('Reading photo…');var im=new Image();im.onload=function(){try{run(im)}catch(e){msg('Scan failed. Retake the photo.')}inp.value=''};im.src=URL.createObjectURL(f)}
 function homog(s,t){var A=[],b=[],i,r,c;for(i=0;i<4;i++){var x=s[i][0],y=s[i][1],u=t[i][0],v=t[i][1];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}
@@ -136,7 +148,7 @@ function run(im){var sc=Math.min(1,1400/Math.max(im.width,im.height)),w=Math.rou
  var H=homog(MK,pts),sn=sheetN(),a=[],ok=0;
  pts.forEach(function(p){cx.strokeStyle='#0af';cx.lineWidth=3;cx.strokeRect(p[0]-12,p[1]-12,24,24)});
  for(i=0;i<S.n;i++){var ms=[],cs=[],k;
-  for(k=0;k<S.ch;k++){var b=bpos(sn,i,k),c=ap(H,b[0],b[1]),e=ap(H,b[0]+.055,b[1]),r=Math.max(2,Math.hypot(e[0]-c[0],e[1]-c[1])),tot=0,cnt=0;
+  for(k=0;k<S.ch;k++){var b=bpos(sn,i,k),c=ap(H,b[0],b[1]),e=ap(H,b[0]+.1,b[1]),r=Math.max(2,Math.hypot(e[0]-c[0],e[1]-c[1])),tot=0,cnt=0;
    for(var yy=Math.floor(c[1]-r);yy<=c[1]+r;yy++)for(var xx=Math.floor(c[0]-r);xx<=c[0]+r;xx++){if(xx<0||yy<0||xx>=w||yy>=h||Math.pow(xx-c[0],2)+Math.pow(yy-c[1],2)>r*r)continue;tot+=g[yy*w+xx];cnt++}
    ms.push(cnt?tot/cnt:255);cs.push([c,r])}
   var base=ms.slice().sort(function(x,y){return x-y})[Math.floor(ms.length/2)],sc2=ms.map(function(m){return(base-m)/255}),bi=0;
