@@ -79,7 +79,7 @@ function setKey(i,c){S.key[i].a=c;save();render2()}
 function render2(){var y=window.scrollY;render();window.scrollTo(0,y)}
 function vEnter(){
  if(!S.cur)S.cur={name:'',a:[]};
- var h='<div class="card"><h2>Record answer sheet</h2><button class="pri" style="width:100%" onclick="document.getElementById(\'cam\').click()">📷 Scan answer sheet</button><input type="file" id="cam" accept="image/*" capture="environment" class="hide" onchange="scan(this)"><p class="mu" id="scst" style="margin:6px 0 8px">Use the '+sheetN()+'-item sheet. Keep all 4 black squares in the photo, on a flat page with good light. Then check the picture and fix any misread items below.</p>'+(S.pv?'<img src="'+S.pv+'" style="width:100%;border-radius:10px;margin-bottom:8px">':'')+'<label>Student name or ID</label><input type="text" id="nm" value="'+esc(S.cur.name)+'" oninput="S.cur.name=this.value">';
+ var h='<div class="card"><h2>Record answer sheet</h2><button class="pri" style="width:100%" onclick="openCam()">📷 Scan answer sheet</button><button class="sm" style="width:100%;margin-top:6px" onclick="document.getElementById(\'cam\').click()">Upload a photo instead</button><input type="file" id="cam" accept="image/*" capture="environment" class="hide" onchange="scan(this)"><p class="mu" id="scst" style="margin:6px 0 8px">Use the '+sheetN()+'-item sheet. Keep all 4 black squares in the photo, on a flat page with good light. Then check the picture and fix any misread items below.</p>'+(S.pv?'<img src="'+S.pv+'" style="width:100%;border-radius:10px;margin-bottom:8px">':'')+'<label>Student name or ID</label><input type="text" id="nm" value="'+esc(S.cur.name)+'" oninput="S.cur.name=this.value">';
  for(var i=0;i<S.n;i++)h+='<div class="item"><span class="num">'+(i+1)+'.</span><div class="opts">'+opts(i,S.cur.a[i],'setAns')+'</div></div>';
  return h+'<button class="pri" style="width:100%;margin-top:8px" onclick="saveSt()">Save &amp; score ('+S.cur.a.filter(function(x){return x!=null}).length+'/'+S.n+' marked)</button></div>'}
 function setAns(i,c){S.cur.a[i]=S.cur.a[i]===c?null:c;render2()}
@@ -146,5 +146,13 @@ function run(im){var sc=Math.min(1,1400/Math.max(im.width,im.height)),w=Math.rou
   cs.forEach(function(q,j){cx.lineWidth=3;cx.strokeStyle=good?(j==bi?'#2ecc40':'rgba(0,0,0,0)'):'#ff4136';if(good&&j!=bi)return;cx.beginPath();cx.arc(q[0][0],q[0][1],q[1]*1.7,0,6.3);cx.stroke()})}
  if(!S.cur)S.cur={name:'',a:[]};S.cur.a=a;S.pv=cv.toDataURL('image/jpeg',.6);render();
  msg('Read '+ok+' of '+S.n+' items. Green = detected, red = blank or unclear. Fix any wrong items below.')}
+var CS=null;
+function openCam(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg('Camera not available here. Use Upload a photo instead.');return}
+ var o=document.createElement('div');o.id='camo';o.style.cssText='position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
+ o.innerHTML='<div style="color:#fff;text-align:center;padding:10px;font-size:14px">Hold the phone flat above the page. Show all 4 black squares.</div><video id="camv" autoplay playsinline muted style="flex:1;min-height:0;width:100%;object-fit:contain"></video><div style="display:flex;justify-content:space-around;align-items:center;padding:16px"><button onclick="closeCam()" style="min-width:90px">Cancel</button><button class="pri" onclick="snap()" style="min-width:150px;font-size:18px">📸 Capture</button></div>';
+ document.body.appendChild(o);
+ navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false}).then(function(s){CS=s;document.getElementById('camv').srcObject=s},function(){closeCam();msg('Camera blocked. Allow camera access, or use Upload a photo instead.')})}
+function closeCam(){if(CS){CS.getTracks().forEach(function(t){t.stop()});CS=null}var o=document.getElementById('camo');if(o)o.remove()}
+function snap(){var v=document.getElementById('camv');if(!v||!v.videoWidth)return;var c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);closeCam();msg('Reading photo…');setTimeout(function(){try{run(c)}catch(e){msg('Scan failed. Retake the photo.')}},50)}
 load();render();
 </script></body></html>
